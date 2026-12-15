@@ -7,11 +7,10 @@
 
 import React from "react";
 import { act, render, screen, waitFor } from "@test-utils";
-import { composeStories } from "@storybook/react-vite";
 import { describe, it, expect, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 
-import * as stories from "./LeftResizablePanelView.stories";
+import { Default } from "./LeftResizablePanelView.stories";
 import { BaseViewModel } from "../../core/viewmodel";
 import {
     ResizableGroup,
@@ -24,8 +23,6 @@ import {
     type ResizerViewSnapshot,
     Separator,
 } from "..";
-
-const { Default } = composeStories(stories);
 
 class MockViewModel extends BaseViewModel<ResizerViewSnapshot, unknown> implements LeftResizablePanelViewActions {
     public constructor(snapshot: ResizerViewSnapshot) {
@@ -55,7 +52,7 @@ function renderPanel(initialSnapshot?: Partial<ResizerViewSnapshot>): MockViewMo
 
 describe("<LeftResizablePanelView />", () => {
     it("renders Default story", () => {
-        const { container } = render(<Default />);
+        const { container } = render(<Default.Component />);
         expect(container).toMatchSnapshot();
     });
 
@@ -67,16 +64,20 @@ describe("<LeftResizablePanelView />", () => {
     it("should call onLeftPanelResize", async () => {
         const vm = renderPanel();
         const separator = screen.getByRole("separator");
-        const { x, y, width, height } = separator.getBoundingClientRect();
-        const start = { x: x + width / 2, y: y + height / 2 };
+        // The library finds the separator from the pointer coordinates, so press on its actual position
+        const { left, top, height } = separator.getBoundingClientRect();
+        const y = top + height / 2;
         const user = userEvent.setup();
         // Start on the separator instead of relying on where the browser pointer was left.
         await user.pointer([
-            { target: separator, keys: "[MouseLeft>]", coords: start },
-            { coords: { ...start, x: start.x + 50 } },
+            { target: separator, coords: { x: left, y }, keys: "[MouseLeft>]" },
+            { coords: { x: 200, y } },
             { keys: "[/MouseLeft]" },
         ]);
-        await waitFor(() => expect(vm.onLeftPanelResize).toHaveBeenCalled());
+        // onResize is driven by a ResizeObserver so fires asynchronously, and also fires once on mount
+        await waitFor(() =>
+            expect(vi.mocked(vm.onLeftPanelResize).mock.lastCall?.[0]).toMatchObject({ inPixels: 200 }),
+        );
     });
 
     it("should restore a pixel width, resize continuously and reverse a collapse", async () => {

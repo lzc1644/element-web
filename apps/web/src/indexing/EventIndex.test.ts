@@ -48,6 +48,7 @@ afterEach(() => {
 describe("EventIndex", () => {
     it("crawls through the loaded checkpoints", async () => {
         const mockIndexingManager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi.fn(),
             supportsLocalUnencryptedRoomSearch: () => true,
             removeCrawlerCheckpoint: vi.fn(),
@@ -106,6 +107,8 @@ describe("EventIndex", () => {
         const mock2 = mockCreateMessagesRequest(mockClient);
         await mock2.called;
         expect(mockClient.createMessagesRequest).toHaveBeenCalledWith("!room2:id", "token2", 100, "f");
+        mock2.resolve({ chunk: [] });
+        await indexer.close();
     });
 
     it("should share the background crawler step with foreground backfill without dropping its checkpoint", async () => {
@@ -182,6 +185,7 @@ describe("EventIndex", () => {
             getLiveTimeline: () => ({ getPaginationToken: () => "older", getEvents: () => [event] }),
         } as unknown as Room;
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi.fn().mockResolvedValue([]),
             addCrawlerCheckpoint: vi.fn(),
             addEventToIndex: vi.fn(),
@@ -203,6 +207,7 @@ describe("EventIndex", () => {
             expect.objectContaining({ event_id: "$recent" }),
             expect.anything(),
         );
+        await indexer.close();
     });
 
     it("preserves the clear event type when mapping an encrypted indexed original", async () => {
@@ -303,6 +308,7 @@ describe("EventIndex", () => {
     it("should share an in-flight backfill between callers", async () => {
         const pending = Promise.withResolvers<Awaited<ReturnType<MatrixClient["createMessagesRequest"]>>>();
         const manager = {
+            closeEventIndex: vi.fn(),
             supportsLocalUnencryptedRoomSearch: () => true,
             loadCheckpoints: vi
                 .fn()
@@ -342,10 +348,12 @@ describe("EventIndex", () => {
         expect(firstResult).toEqual(secondResult);
         expect(firstResult.canContinue).toBe(true);
         expect(client.createMessagesRequest).toHaveBeenCalledTimes(1);
+        await indexer.close();
     });
 
     it("should stop when the server returns a non-advancing room-history cursor", async () => {
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi.fn().mockResolvedValue([]),
             addCrawlerCheckpoint: vi.fn().mockResolvedValue(undefined),
             addHistoricEvents: vi.fn().mockResolvedValue(false),
@@ -381,11 +389,12 @@ describe("EventIndex", () => {
         const first = await indexer.backfillRoom(room.roomId);
         expect(first).toMatchObject({ canContinue: false, reason: "stalled" });
         expect(client.createMessagesRequest).toHaveBeenCalledOnce();
-        indexer.removeListeners();
+        await indexer.close();
     });
 
     it("should delete an indexed event when a redaction arrives in another room", async () => {
         const manager = {
+            closeEventIndex: vi.fn(),
             deleteEvent: vi.fn(),
             loadCheckpoints: vi.fn().mockResolvedValue([]),
             supportsLocalUnencryptedRoomSearch: () => true,
@@ -408,7 +417,7 @@ describe("EventIndex", () => {
             timeline: {} as EventTimeline,
         });
         await vi.waitFor(() => expect(manager.deleteEvent).toHaveBeenCalledWith("$original"));
-        indexer.removeListeners();
+        await indexer.close();
     });
 
     it("should queue a new limited-timeline gap after an in-flight room step without losing either token", async () => {
@@ -539,6 +548,7 @@ describe("EventIndex", () => {
         let token = "old";
         const pending = Promise.withResolvers<Awaited<ReturnType<MatrixClient["createMessagesRequest"]>>>();
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi
                 .fn()
                 .mockResolvedValue([
@@ -574,10 +584,12 @@ describe("EventIndex", () => {
             100,
             Direction.Backward,
         );
+        await indexer.close();
     });
 
     it("should report 403 as inaccessible history without persisting a completed boundary", async () => {
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi
                 .fn()
                 .mockResolvedValue([
@@ -606,6 +618,7 @@ describe("EventIndex", () => {
             }),
         );
         expect(manager.markRoomHistoryComplete).not.toHaveBeenCalled();
+        await indexer.close();
     });
 
     it("should not restart from the live token after more than 32 pages or after reopening", async () => {
@@ -669,6 +682,7 @@ describe("EventIndex", () => {
 
     it("should allow a limited reset with the same token after a missing server cursor", async () => {
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi
                 .fn()
                 .mockResolvedValue([{ roomId: "!room:id", token: "same", direction: Direction.Backward }]),
@@ -710,10 +724,12 @@ describe("EventIndex", () => {
         await indexer.backfillRoom(room.roomId);
         expect(client.createMessagesRequest).toHaveBeenCalledTimes(2);
         expect(manager.markRoomHistoryComplete).not.toHaveBeenCalled();
+        await indexer.close();
     });
 
     it("should not enqueue a checkpoint if its persistent write fails", async () => {
         const manager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi.fn().mockResolvedValue([]),
             supportsLocalUnencryptedRoomSearch: () => true,
             addCrawlerCheckpoint: vi.fn().mockRejectedValue(new Error("storage failure")),
@@ -729,6 +745,7 @@ describe("EventIndex", () => {
         const result = await indexer.backfillRoom(room.roomId);
         expect(result.error).toBeInstanceOf(Error);
         expect(indexer.hasBackfillForRoom(room.roomId)).toBe(false);
+        await indexer.close();
     });
 
     it("should discard first-sync rooms if the account changes during encryption filtering", async () => {
@@ -945,6 +962,7 @@ describe("EventIndex", () => {
 
     it("adds checkpoints for the encrypted rooms after the first sync", async () => {
         const mockIndexingManager = {
+            closeEventIndex: vi.fn(),
             loadCheckpoints: vi.fn().mockResolvedValue([]),
             supportsLocalUnencryptedRoomSearch: () => false,
             isEventIndexEmpty: vi.fn().mockResolvedValue(true),
@@ -1020,6 +1038,7 @@ describe("EventIndex", () => {
             token: "token2",
             direction: Direction.Forward,
         });
+        await indexer.close();
     });
 });
 

@@ -182,6 +182,10 @@ export class RoomFileSearchViewModel extends BaseViewModel<RoomFileSearchSnapsho
             this.update({ loading: false, filterInvalid: true, error: new Error(_t("file_panel|invalid_date_range")) });
             return;
         }
+        // Detached local echoes are not in the index until the server sends them back.
+        for (const event of room?.getPendingEvents() ?? []) {
+            if (!event.isRelation("m.replace")) this.addLiveEvent(event);
+        }
         await this.loadMore(true, generation);
     };
 
