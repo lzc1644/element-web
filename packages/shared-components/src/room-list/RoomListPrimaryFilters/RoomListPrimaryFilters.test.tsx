@@ -8,37 +8,40 @@
 import React from "react";
 import { act, render, screen } from "@test-utils";
 import userEvent from "@testing-library/user-event";
-import { composeStories } from "@storybook/react-vite";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-import * as stories from "./RoomListPrimaryFilters.stories";
-
-const { Default, PeopleSelected, NoFilters, NarrowContainer, NarrowWithActiveWrappingFilter } = composeStories(stories);
+import {
+    Default,
+    PeopleSelected,
+    NoFilters,
+    NarrowContainer,
+    NarrowWithActiveWrappingFilter,
+} from "./RoomListPrimaryFilters.stories";
 
 describe("<RoomListPrimaryFilters /> stories", () => {
     describe("snapshots", () => {
         it("renders Default story", () => {
-            const { container } = render(<Default />);
+            const { container } = render(<Default.Component />);
             expect(container).toMatchSnapshot();
         });
 
         it("renders PeopleSelected story", () => {
-            const { container } = render(<PeopleSelected />);
+            const { container } = render(<PeopleSelected.Component />);
             expect(container).toMatchSnapshot();
         });
 
         it("renders NoFilters story", () => {
-            const { container } = render(<NoFilters />);
+            const { container } = render(<NoFilters.Component />);
             expect(container).toMatchSnapshot();
         });
 
         it("renders NarrowContainer story", () => {
-            const { container } = render(<NarrowContainer />);
+            const { container } = render(<NarrowContainer.Component />);
             expect(container).toMatchSnapshot();
         });
 
         it("renders NarrowWithActiveWrappingFilter story", () => {
-            const { container } = render(<NarrowWithActiveWrappingFilter />);
+            const { container } = render(<NarrowWithActiveWrappingFilter.Component />);
             expect(container).toMatchSnapshot();
         });
     });
@@ -48,23 +51,23 @@ describe("<RoomListPrimaryFilters /> stories", () => {
             const user = userEvent.setup();
             render(
                 <div style={{ width: "64px", containerType: "inline-size", containerName: "room-list-panel" }}>
-                    <PeopleSelected />
+                    <PeopleSelected.Component />
                 </div>,
             );
 
             const clearButton = screen.getByRole("button", { name: "Clear People filter" });
             expect(screen.getByTestId("primary-filters")).not.toBeVisible();
             await user.click(clearButton);
-            expect(PeopleSelected.args.onToggleFilter).toHaveBeenCalledWith("people");
+            expect(PeopleSelected.composed.args.onToggleFilter).toHaveBeenCalledWith("people");
         });
 
         it("should call onToggleFilter when a filter is clicked", async () => {
             const user = userEvent.setup();
-            render(<Default />);
+            render(<Default.Component />);
 
             await user.click(screen.getByRole("option", { name: "People" }));
 
-            expect(Default.args.onToggleFilter).toHaveBeenCalled();
+            expect(Default.composed.args.onToggleFilter).toHaveBeenCalled();
         });
     });
 
@@ -101,7 +104,7 @@ describe("<RoomListPrimaryFilters /> stories", () => {
         }
 
         it("should hide wrapping filters and show chevron", () => {
-            render(<NarrowContainer />);
+            render(<NarrowContainer.Component />);
             mockUnreadWrapping();
 
             expect(screen.queryByRole("option", { name: "Unreads" })).toBeNull();
@@ -110,7 +113,7 @@ describe("<RoomListPrimaryFilters /> stories", () => {
 
         it("should expand and collapse filter list with chevron button", async () => {
             const user = userEvent.setup();
-            render(<NarrowContainer />);
+            render(<NarrowContainer.Component />);
             mockUnreadWrapping();
 
             expect(screen.queryByRole("option", { name: "Unread" })).toBeNull();
@@ -123,7 +126,7 @@ describe("<RoomListPrimaryFilters /> stories", () => {
         });
 
         it("should move active filter to front when collapsed and wrapping", () => {
-            render(<NarrowWithActiveWrappingFilter />);
+            render(<NarrowWithActiveWrappingFilter.Component />);
             mockUnreadWrapping();
 
             const listbox = screen.getByRole("listbox", { name: "Room list filters" });
@@ -132,7 +135,7 @@ describe("<RoomListPrimaryFilters /> stories", () => {
 
         it("should restore original filter order when expanded", async () => {
             const user = userEvent.setup();
-            render(<NarrowWithActiveWrappingFilter />);
+            render(<NarrowWithActiveWrappingFilter.Component />);
             mockUnreadWrapping();
 
             await user.click(screen.getByRole("button", { name: "Expand filter list" }));
@@ -142,7 +145,7 @@ describe("<RoomListPrimaryFilters /> stories", () => {
         });
 
         it("should handle resize from non-wrapping to wrapping", () => {
-            render(<NarrowContainer />);
+            render(<NarrowContainer.Component />);
             mockFiltersNotWrapping();
 
             expect(screen.queryByRole("button", { name: "Expand filter list" })).toBeNull();

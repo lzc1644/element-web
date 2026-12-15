@@ -5,7 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
 Please see LICENSE in the repository root for full details.
 */
 
-import { MatrixEventEvent, RoomEvent, type MatrixClient, type MatrixEvent, type Room } from "matrix-js-sdk/src/matrix";
+import {
+    EventStatus,
+    MatrixEventEvent,
+    RoomEvent,
+    type MatrixClient,
+    type MatrixEvent,
+    type Room,
+} from "matrix-js-sdk/src/matrix";
 
 import type { RoomFileSearchViewModel } from "../viewmodels/search/RoomFileSearchViewModel";
 
@@ -20,6 +27,7 @@ export class RoomFileLiveEvents {
         private readonly results: RoomFileSearchViewModel,
         private roomId: string,
     ) {
+        client.on(RoomEvent.LocalEchoUpdated, this.onLocalEcho);
         client.on(RoomEvent.Timeline, this.onTimeline);
         client.on(MatrixEventEvent.Decrypted, this.onDecrypted);
     }
@@ -29,6 +37,16 @@ export class RoomFileLiveEvents {
         this.roomId = roomId;
         this.generation++;
         this.decrypting.clear();
+    };
+
+    private onLocalEcho = (event: MatrixEvent, room: Room, oldId?: string): void => {
+        if (room.roomId !== this.roomId || event.isRelation("m.replace") || !event.getContent().msgtype) return;
+        if (oldId && oldId !== event.getId()) this.results.redactEvent(oldId);
+        if (event.status === EventStatus.CANCELLED) {
+            this.results.redactEvent(event.getId());
+            return;
+        }
+        this.results.addLiveEvent(event);
     };
 
     private onTimeline = (
@@ -100,6 +118,7 @@ export class RoomFileLiveEvents {
         this.disposed = true;
         this.generation++;
         this.decrypting.clear();
+        this.client.removeListener(RoomEvent.LocalEchoUpdated, this.onLocalEcho);
         this.client.removeListener(RoomEvent.Timeline, this.onTimeline);
         this.client.removeListener(MatrixEventEvent.Decrypted, this.onDecrypted);
     };

@@ -62,7 +62,7 @@ describe("<LoggedInView />", () => {
         ...mockClientMethodsUser(userId),
         ...mockClientMethodsServer(),
         ...mockClientMethodsRooms([]),
-        _unstable_getRTCTransports: vi.fn().mockResolvedValue([]),
+        getRTCTransports: vi.fn().mockResolvedValue([]),
         getAccountData: vi.fn(),
         getProfileInfo: vi.fn().mockResolvedValue({}),
         getSyncState: vi.fn().mockReturnValue(null),

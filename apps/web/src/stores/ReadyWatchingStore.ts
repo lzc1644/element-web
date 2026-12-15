@@ -30,7 +30,9 @@ export abstract class ReadyWatchingStore extends EventEmitter implements IDestro
         // MatrixClientPeg 会和部分 store 形成循环依赖；延迟导入避免模块初始化期触发 TDZ。
         const { MatrixClientPeg } = await import("../MatrixClientPeg");
         const matrixClient = MatrixClientPeg.get();
-        if (matrixClient) {
+        // A client with no sync state yet has not reached PREPARED and may be replaying its cached sync, so leave it to
+        // the PREPARED handler below rather than updating the store for every event of that replay
+        if (matrixClient && matrixClient.getSyncState() !== null) {
             this.matrixClient = matrixClient;
             await this.onReady();
         }

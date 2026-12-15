@@ -24,7 +24,6 @@ coverage
 /webapp/
 # version file and tarball created by `npm pack` / `yarn pack`
 /git-revision.txt
-jest-sonar.xml
 
 *storybook.log
 storybook-static

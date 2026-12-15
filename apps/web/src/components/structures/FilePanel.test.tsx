@@ -11,7 +11,14 @@ Please see LICENSE files in the repository root for full details.
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
-import { MatrixEvent, MatrixEventEvent, Room, RoomEvent } from "matrix-js-sdk/src/matrix";
+import {
+    EventStatus,
+    MatrixEvent,
+    MatrixEventEvent,
+    PendingEventOrdering,
+    Room,
+    RoomEvent,
+} from "matrix-js-sdk/src/matrix";
 import { act, fireEvent, screen, render, waitFor } from "test-utils-rtl";
 import { clientAndSDKContextRenderOptions, mkEvent, stubClient } from "test-utils";
 
@@ -40,7 +47,9 @@ describe("FilePanel", () => {
 
     it("renders empty state", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
 
         const { asFragment } = render(
@@ -61,7 +70,9 @@ describe("FilePanel", () => {
 
     it("should announce the initial search while its local index request is pending", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         const pending = Promise.withResolvers<MatrixEvent[]>();
         const subscribe = vi.spyOn(cli, "on");
@@ -91,7 +102,9 @@ describe("FilePanel", () => {
     it("should report an unavailable index instead of an empty folder", async () => {
         vi.mocked(EventIndexPeg.get).mockReturnValue(null);
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         render(
             <FilePanel roomId={room.roomId} onClose={vi.fn()} />,
@@ -102,7 +115,9 @@ describe("FilePanel", () => {
 
     it("should not paginate the paused old session while a debounced draft is pending", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         const index = vi.mocked(EventIndexPeg.get)();
         let panel: FilePanel | null = null;
@@ -133,7 +148,9 @@ describe("FilePanel", () => {
 
     it("shows a blocked operation without offering a competing retry and links to index settings", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         vi.spyOn(RoomFileSearchSession.prototype, "searchUntilTarget").mockResolvedValue({
             events: [],
@@ -159,7 +176,9 @@ describe("FilePanel", () => {
 
     it("should retry a retryable history backfill from the visible error action", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         const index = {
             loadFileEvents: vi.fn().mockResolvedValue([]),
@@ -200,7 +219,9 @@ describe("FilePanel", () => {
 
     it("should retry a failed local file page from the visible error action", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const room = new Room("!room:server", cli, cli.getSafeUserId());
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockReturnValue(room);
         const index = {
             loadFileEvents: vi
@@ -243,8 +264,12 @@ describe("FilePanel", () => {
 
     it("should keep the latest room and tab after two same-turn resets", async () => {
         const cli = MatrixClientPeg.safeGet();
-        const firstRoom = new Room("!first:server", cli, cli.getSafeUserId());
-        const secondRoom = new Room("!second:server", cli, cli.getSafeUserId());
+        const firstRoom = new Room("!first:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
+        const secondRoom = new Room("!second:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
         vi.mocked(cli.getRoom).mockImplementation((id) => (id === firstRoom.roomId ? firstRoom : secondRoom));
         let panel: FilePanel | null = null;
         const { rerender } = render(
@@ -278,10 +303,48 @@ describe("FilePanel", () => {
         );
     });
 
+    it("shows a pending thread attachment and removes it on cancellation", async () => {
+        const cli = MatrixClientPeg.safeGet();
+        vi.mocked(cli.supportsThreads).mockReturnValue(true);
+        const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+            pendingEventOrdering: PendingEventOrdering.Detached,
+        });
+        vi.mocked(cli.getRoom).mockReturnValue(room);
+        room.on(RoomEvent.LocalEchoUpdated, (...args) => cli.emit(RoomEvent.LocalEchoUpdated, ...args));
+        const file = mkEvent({
+            event: true,
+            type: "m.room.message",
+            user: cli.getSafeUserId(),
+            room: room.roomId,
+            content: {
+                "msgtype": "m.file",
+                "body": "thread-file.pdf",
+                "url": "mxc://server/file",
+                "m.relates_to": { rel_type: "m.thread", event_id: "$root" },
+            },
+        });
+        file.setStatus(EventStatus.SENDING);
+        room.addPendingEvent(file, "txn-thread-file");
+        render(
+            <VirtuosoMockContext.Provider value={{ viewportHeight: 400, itemHeight: 80 }}>
+                <FilePanel roomId={room.roomId} onClose={vi.fn()} />
+            </VirtuosoMockContext.Provider>,
+            clientAndSDKContextRenderOptions(cli, SDKContextClass.instance),
+        );
+        expect(await screen.findByText("thread-file.pdf")).toBeInTheDocument();
+        await act(async () => {
+            room.updatePendingEvent(file, EventStatus.NOT_SENT);
+            room.updatePendingEvent(file, EventStatus.CANCELLED);
+        });
+        expect(screen.queryByText("thread-file.pdf")).not.toBeInTheDocument();
+    });
+
     describe("addEncryptedLiveEvent", () => {
-        it("should render a newly added file event with its jump action", async () => {
+        it.each([false, true])("renders a file with its jump action (threaded: %s)", async (threaded) => {
             const cli = MatrixClientPeg.safeGet();
-            const room = new Room("!room:server", cli, cli.getSafeUserId());
+            const room = new Room("!room:server", cli, cli.getSafeUserId(), {
+                pendingEventOrdering: PendingEventOrdering.Detached,
+            });
             vi.mocked(cli.getRoom).mockReturnValue(room);
 
             let filePanel: FilePanel | null = null;
@@ -304,6 +367,7 @@ describe("FilePanel", () => {
                 user: cli.getSafeUserId(),
                 room: room.roomId,
                 content: {
+                    ...(threaded && { "m.relates_to": { rel_type: "m.thread", event_id: "$root" } }),
                     body: "hello",
                     url: "mxc://matrix.org/1234",
                     msgtype: "m.file",

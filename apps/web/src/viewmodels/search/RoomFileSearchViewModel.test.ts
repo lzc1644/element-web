@@ -16,7 +16,7 @@ import EventIndexPeg from "../../indexing/EventIndexPeg";
 import { MatrixClientPeg } from "../../MatrixClientPeg";
 import type EventIndex from "../../indexing/EventIndex";
 
-const room = { roomId: "!room:id" } as Room;
+const room = { roomId: "!room:id", getPendingEvents: () => [] } as unknown as Room;
 const client = { getRoom: () => room } as unknown as MatrixClient;
 const makeFile = (id: string, name: string, msgtype = "m.file"): MatrixEvent =>
     new MatrixEvent({
