@@ -40,12 +40,11 @@
     };
     const stateIndicator = document.querySelector("#state");
     const { WidgetApi, WidgetApiToWidgetAction, MatrixCapabilities } = mxwidgets();
-    const widgetId = new URLSearchParams(window.location.search).get("widgetId");
     const params = new URLSearchParams(window.location.hash.slice(1));
     const userId = params.get("userId");
     const deviceId = params.get("deviceId");
     const roomId = params.get("roomId");
-    const api = new WidgetApi(widgetId, "*");
+    const api = new WidgetApi(params.get("widgetId"), "*");
 
     const stateKey = `_${userId}_${deviceId}_m.call`;
 
